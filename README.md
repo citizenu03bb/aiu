@@ -669,6 +669,8 @@ no other network call. No probe writes to another program's files.
   via `at_wall=1` when a quota is at 100 %), as `credit` rows (`unit = "reset"`)
   with their expiry, alongside `Weekly Fable` (`seven_day_overage_included`)
   and promotional credit labels (`wattle_ember`, `cinder_cove`).
+- The GNOME panel indicator and popup menu adapt automatically to light and
+  dark GNOME Shell themes by inspecting surface luminance at runtime.
 
 ## What changed in v0.6.4
 

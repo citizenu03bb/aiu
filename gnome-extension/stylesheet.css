@@ -282,3 +282,143 @@
     padding: 4px 10px;
     font-size: 0.85em;
 }
+
+/* Light theme overrides (applied when GNOME Shell renders a light panel/menu) */
+.aiu-panel-box.aiu-light .aiu-status-dot.normal {
+    background-color: #1b8a4b;
+}
+
+.aiu-panel-box.aiu-light .aiu-status-dot.warning {
+    background-color: #c68400;
+}
+
+.aiu-panel-box.aiu-light .aiu-status-dot.critical {
+    background-color: #c01c28;
+}
+
+.aiu-panel-box.aiu-light .aiu-status-dot.unknown {
+    background-color: #6e6d6a;
+}
+
+.aiu-light .aiu-header-time,
+.aiu-light .aiu-section-label,
+.aiu-light .aiu-currency-val.spend {
+    color: rgba(0, 0, 0, 0.58);
+}
+
+.aiu-light .aiu-card {
+    background-color: rgba(0, 0, 0, 0.05);
+    border: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.aiu-light .aiu-provider-link:hover {
+    background-color: rgba(0, 0, 0, 0.08);
+}
+
+.aiu-light .aiu-provider-link:focus {
+    border-color: #1c71d8;
+    background-color: rgba(28, 113, 216, 0.15);
+}
+
+.aiu-link-tooltip.aiu-light {
+    color: #1e1e1e;
+    background-color: #fafafa;
+    border: 1px solid rgba(0, 0, 0, 0.18);
+}
+
+.aiu-light .aiu-pill {
+    background-color: rgba(0, 0, 0, 0.08);
+    color: rgba(0, 0, 0, 0.8);
+}
+
+.aiu-light .aiu-metric-name {
+    color: rgba(0, 0, 0, 0.82);
+}
+
+.aiu-light .aiu-metric-reset {
+    color: rgba(0, 0, 0, 0.58);
+}
+
+.aiu-light .aiu-metric-reset.burn {
+    color: #1b8a4b;
+}
+
+.aiu-light .aiu-metric-reset.conserve {
+    color: #a35200;
+}
+
+.aiu-light .aiu-badge.burn {
+    background-color: rgba(38, 162, 105, 0.15);
+    color: #1b8a4b;
+}
+
+.aiu-light .aiu-badge.on-track {
+    background-color: rgba(28, 113, 216, 0.15);
+    color: #1a5fb4;
+}
+
+.aiu-light .aiu-badge.conserve {
+    background-color: rgba(230, 97, 0, 0.15);
+    color: #a35200;
+}
+
+.aiu-light .aiu-badge.unknown {
+    background-color: rgba(0, 0, 0, 0.08);
+    color: rgba(0, 0, 0, 0.65);
+}
+
+.aiu-light .aiu-track {
+    background-color: rgba(0, 0, 0, 0.12);
+}
+
+.aiu-light .aiu-fill.green {
+    background-color: #26a269;
+}
+
+.aiu-light .aiu-fill.yellow {
+    background-color: #c68400;
+}
+
+.aiu-light .aiu-fill.red {
+    background-color: #c01c28;
+}
+
+.aiu-light .aiu-fill.orange {
+    background-color: #c64600;
+}
+
+.aiu-light .aiu-fill.blue {
+    background-color: #1c71d8;
+}
+
+.aiu-light .aiu-fill.grey {
+    background-color: #6e6d6a;
+}
+
+.aiu-light .aiu-currency-val {
+    color: #1b8a4b;
+}
+
+.aiu-light .aiu-advice-box,
+.aiu-light .aiu-setup-box {
+    background-color: rgba(28, 113, 216, 0.1);
+    border-color: rgba(28, 113, 216, 0.28);
+}
+
+.aiu-light .aiu-advice-title,
+.aiu-light .aiu-advice-text {
+    color: #1a5fb4;
+}
+
+.aiu-light .aiu-alert-box {
+    background-color: rgba(192, 28, 40, 0.08);
+    border-color: rgba(192, 28, 40, 0.28);
+}
+
+.aiu-light .aiu-alert-text {
+    color: #a51d2d;
+}
+
+.aiu-light .aiu-setup-command {
+    background-color: rgba(0, 0, 0, 0.07);
+}

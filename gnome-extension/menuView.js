@@ -14,6 +14,7 @@ import {
 } from './aiuClient.js';
 import { dataMaxHeight } from './menuLayout.js';
 import { providerLink } from './providerLinks.js';
+import { isLightSurface } from './themeStyle.js';
 import { _, N_, fmt } from './i18n.js';
 
 function setLineWrap(label, wrap = true) {
@@ -73,15 +74,49 @@ export class MenuView {
         this._refreshButton = null;
         this._refreshIcon = null;
         this._providerTooltip = null;
+        this._tooltips = new Set();
+        this._isLight = false;
 
         this._buildStaticMenu();
 
-        // The menu dies with the indicator, and these handlers with it.
-        this._menu.connect('open-state-changed', (menu, isOpen) => {
+        // The menu dies with the indicator; using this._menu.box as the owner
+        // disconnects St.ThemeContext and menu signals on destroy automatically.
+        this._menu.connectObject('open-state-changed', (_menu, isOpen) => {
             if (isOpen) {
+                this._syncTheme();
                 this._fitToScreen();
             }
+        }, this._menu.box);
+        this._menu.box.connectObject('style-changed', () => this._syncTheme(), this._menu.box);
+        St.ThemeContext.get_for_stage(global.stage).connectObject('changed',
+            () => this._syncTheme(), this._menu.box);
+        this._syncTheme();
+    }
+
+    _syncTheme() {
+        const box = this._menu.box;
+        if (!box.get_stage())
+            return;
+        const node = box.get_theme_node();
+        const isLight = isLightSurface({
+            bg: node.get_background_color(),
+            fg: node.get_foreground_color(),
         });
+        this._isLight = isLight;
+        if (box.has_style_class_name('aiu-light') !== isLight) {
+            if (isLight)
+                box.add_style_class_name('aiu-light');
+            else
+                box.remove_style_class_name('aiu-light');
+        }
+        for (const tooltip of this._tooltips) {
+            if (tooltip.has_style_class_name('aiu-light') !== isLight) {
+                if (isLight)
+                    tooltip.add_style_class_name('aiu-light');
+                else
+                    tooltip.remove_style_class_name('aiu-light');
+            }
+        }
     }
 
     _buildStaticMenu() {
@@ -224,9 +259,11 @@ export class MenuView {
         });
         const tooltip = new St.Label({
             text: `${label}\n${link.url}`,
-            style_class: 'aiu-link-tooltip',
+            style_class: this._isLight ? 'aiu-link-tooltip aiu-light' : 'aiu-link-tooltip',
             reactive: false, visible: false,
         });
+        this._tooltips.add(tooltip);
+        tooltip.connect('destroy', () => this._tooltips.delete(tooltip));
         setLineWrap(tooltip);
         Main.uiGroup.add_child(tooltip);
         const adjustment = this._scrollView.vadjustment ?? this._scrollView.vscroll.adjustment;

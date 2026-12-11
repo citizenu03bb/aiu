@@ -8,6 +8,7 @@ import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import { needsSetup } from './aiuClient.js';
 import { MenuView } from './menuView.js';
+import { isLightSurface } from './themeStyle.js';
 
 export const AiuIndicator = GObject.registerClass(
 class AiuIndicator extends PanelMenu.Button {
@@ -33,6 +34,7 @@ class AiuIndicator extends PanelMenu.Button {
             style_class: 'aiu-panel-box',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._panelBox = panelBox;
 
         // 1. Icon
         let gicon;
@@ -96,6 +98,27 @@ class AiuIndicator extends PanelMenu.Button {
                 }
             }
         }, this);
+
+        this.connectObject('style-changed', () => this._syncTheme(), this);
+        St.ThemeContext.get_for_stage(global.stage).connectObject('changed',
+            () => this._syncTheme(), this);
+        this._syncTheme();
+    }
+
+    _syncTheme() {
+        if (!this.get_stage())
+            return;
+        const node = this.get_theme_node();
+        const isLight = isLightSurface({
+            bg: node.get_background_color(),
+            fg: node.get_foreground_color(),
+        });
+        if (this._panelBox.has_style_class_name('aiu-light') !== isLight) {
+            if (isLight)
+                this._panelBox.add_style_class_name('aiu-light');
+            else
+                this._panelBox.remove_style_class_name('aiu-light');
+        }
     }
 
     _openPreferences() {
