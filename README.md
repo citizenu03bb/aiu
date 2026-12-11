@@ -445,8 +445,10 @@ the panel. It needs the `claude` CLI (`claude_cmd` if it is not in a usual
 place); without it, Claude simply shows no plan.
 
 **Credits and other windows: `read_token` (off by default).** The file holds
-only the windows Claude Code reports. Dollar grants (the cloud-session credit,
-`Cloud Credit`), `Weekly Sonnet`, `Weekly Opus` and the other windows only
+only the windows Claude Code reports. Dollar grants (`Cloud Credit`,
+`Fable Credit`, `Claude Code Credit`), rate-limit resets (`Fable reset`, and
+`5-Hour Limit reset` when a quota is at 100 %), `Weekly Sonnet`, `Weekly Opus`,
+`Weekly Fable` and the other windows only
 Anthropic's usage endpoint knows need the token read that aiu used to do
 unconditionally: it reads Claude Code's OAuth token from
 `~/.claude/.credentials.json` and sends it to that endpoint, the one the Claude
@@ -468,9 +470,13 @@ request. That needs the `claude` CLI installed (`claude_cmd` if it is not in
 a usual place). Without it, run `claude` once when you see "token expired".
 
 Any dollar grant in that response (an entry with `limit_dollars`) shows up as
-a `credit` row: amount left / grant size, plus expiry. These entries use
-codenamed keys that Anthropic renames, so they are matched by shape; unknown
-ones render as `Credit (<key>)`.
+a `credit` row: amount left / grant size (in `USD`), plus expiry. Available
+rate-limit resets (`grants` entries with `resets_left > 0`, requested with
+`cedar_ember=1`, plus `at_wall=1` when a quota is at 100 %) also show up as
+`credit` rows (`unit = "reset"`), so `--alert` and `--advise` flag them before
+they expire. These entries use codenamed keys that Anthropic renames, so they
+are matched by shape; unknown ones render as `Credit (<key>)` or
+`Limit reset (<key>)` when the server gives no `label`.
 
 **Upgrading from 0.5 or earlier.** aiu no longer reads Claude Code's token
 unless `read_token = true`. Install the plugin (recommended), or set
@@ -658,6 +664,11 @@ no other network call. No probe writes to another program's files.
   limit), the `claude` row says "Claude Code signed out — run `claude auth
   login`" instead of "no token … (run `claude` once)", since starting `claude`
   does not sign back in.
+- With `claude.read_token = true`, `claude` requests and shows promotional
+  rate-limit resets (`Fable reset` via `cedar_ember=1`, and `5-Hour Limit reset`
+  via `at_wall=1` when a quota is at 100 %), as `credit` rows (`unit = "reset"`)
+  with their expiry, alongside `Weekly Fable` (`seven_day_overage_included`)
+  and promotional credit labels (`wattle_ember`, `cinder_cove`).
 
 ## What changed in v0.6.4
 
