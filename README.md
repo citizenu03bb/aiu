@@ -652,6 +652,11 @@ no other network call. No probe writes to another program's files.
 ## Notes / limits
 - On-demand only by design. Wrap in `watch` or a cron if you want polling.
 
+## What changed in v0.6.5
+
+- The GNOME panel indicator and popup menu adapt automatically to light and
+  dark GNOME Shell themes by inspecting surface luminance at runtime.
+
 ## What changed in v0.6.4
 
 - Mistral: the Free plan's API allowance ends on January 1, 2027, as Mistral
