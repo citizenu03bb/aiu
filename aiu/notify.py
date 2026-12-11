@@ -112,7 +112,8 @@ def _withdraw_notification() -> None:
 
 def alert(rows: list[Row], notify: bool = True, hist: list[dict] | None = None) -> int:
     """Warn about long-window quota projected to reset unused or to run dry long
-    before its reset, and about expiring credits. Quiet-friendly for cron: prints only warnings (and a single OK line otherwise).
+    before its reset, about expiring credits, and about a balance at or under the
+    floor its probe set (`limit`: requests stop there). Quiet-friendly for cron: prints only warnings (and a single OK line otherwise).
     notify=False keeps it off the desktop (tests, synthetic rows)."""
     now = time.time()
     warns = []
@@ -123,6 +124,13 @@ def alert(rows: list[Row], notify: bool = True, hist: list[dict] | None = None) 
                 warns.append(tr("⚠ {provider} · {metric}: {left} {unit} unspent, {reset}",
                                 provider=r.provider, metric=r.metric, left=f"{r.used:,.2f}",
                                 unit=r.unit, reset=r.reset))
+            continue
+        # A balance whose floor the probe set: at or under it, requests stop.
+        if r.kind == "balance" and r.used is not None and r.limit is not None:
+            if r.used <= r.limit:
+                warns.append(tr("⚠ {provider} · {metric}: {left} {unit} left ({note})",
+                                provider=r.provider, metric=r.metric, left=f"{r.used:,.2f}",
+                                unit=r.unit, note=r.note))
             continue
         if r.kind != "quota" or r.used is None or not r.reset_epoch:
             continue

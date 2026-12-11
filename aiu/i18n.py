@@ -64,6 +64,12 @@ FR = {
         "agy /usage a quitté avec le code {code} (agy est-il connecté ?)",
     "agy could not be started": "impossible de lancer agy",
     "no session: run `aiu cookie import mistral`": "pas de session : lance `aiu cookie import mistral`",
+    "Free's API budget ends {date}": "le budget API de Free s'arrête le {date}",
+    "{amount} {currency} of usage not yet deducted": "{amount} {currency} d'usage pas encore déduits",
+    "API requests are paused until you add credits":
+        "les requêtes API sont suspendues tant que tu n'ajoutes pas de crédits",
+    "from {date} the API draws only on these credits":
+        "à partir du {date}, l'API ne puise plus que dans ces crédits",
     "Codex CLI not found: install it, or set codex.codex_cmd":
         "Codex CLI introuvable : installe-la, ou règle codex.codex_cmd",
     "not signed in: run `codex` to sign in": "pas connecté : lance `codex` pour te connecter",
@@ -126,6 +132,8 @@ FR = {
     # --alert
     "⚠ {provider} · {metric}: {left} {unit} unspent, {reset}":
         "⚠ {provider} · {metric}: {left} {unit} non dépensés, {reset}",
+    "⚠ {provider} · {metric}: {left} {unit} left ({note})":
+        "⚠ {provider} · {metric} : il reste {left} {unit} ({note})",
     "⚠ {provider} · {metric}: ~{waste}% of the cap lost at reset, reset {reset}":
         "⚠ {provider} · {metric}: ~{waste}% du plafond perdu au reset, reset {reset}",
     "⚠ {provider} · {metric}: runs dry in ~{runway} at your pace, reset {reset} "
