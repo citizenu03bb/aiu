@@ -654,6 +654,10 @@ no other network call. No probe writes to another program's files.
 
 ## What changed in v0.6.5
 
+- Claude: when Claude Code has signed itself out (its sign-in reached its time
+  limit), the `claude` row says "Claude Code signed out — run `claude auth
+  login`" instead of "no token … (run `claude` once)", since starting `claude`
+  does not sign back in.
 - The GNOME panel indicator and popup menu adapt automatically to light and
   dark GNOME Shell themes by inspecting surface luminance at runtime.
 

@@ -63,6 +63,18 @@ def _read_claude_token() -> tuple[str | None, int | None]:
         return None, None
 
 
+def _claude_login_ended() -> bool:
+    """True when Claude Code signed itself out: it blanks the tokens and
+    records why in `loginEnded` (e.g. "time_limit"). Starting `claude` does
+    not sign back in then; `claude auth login` does."""
+    p = Path(os.path.expanduser("~/.claude/.credentials.json"))
+    try:
+        oauth = json.loads(p.read_text()).get("claudeAiOauth") or {}
+        return bool(oauth.get("loginEnded")) and not oauth.get("accessToken")
+    except Exception:
+        return False
+
+
 # Where the installers put `claude`, in order: native installer, the old
 # local npm install, then system-wide ones. `claude_cmd` overrides the list.
 CLAUDE_LOCATIONS = ("~/.local/bin/claude", "~/.claude/local/claude",
@@ -250,6 +262,9 @@ def _probe_claude_token(cfg: dict) -> list[Row]:
     if token and expires_at and expires_at / 1000 < time.time() + 60 and _refresh_claude_token(cfg):
         token, expires_at = _read_claude_token()
     if not token:
+        if _claude_login_ended():
+            return [Row("claude", "—", "error",
+                        note="Claude Code signed out — run `claude auth login`")]
         return [Row("claude", "—", "error",
                     note="no token in ~/.claude/.credentials.json (run `claude` once)")]
     warn = ""
