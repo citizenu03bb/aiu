@@ -652,6 +652,13 @@ no other network call. No probe writes to another program's files.
 ## Notes / limits
 - On-demand only by design. Wrap in `watch` or a cron if you want polling.
 
+## What changed in v0.6.5
+
+- Claude: when Claude Code has signed itself out (its sign-in reached its time
+  limit), the `claude` row says "Claude Code signed out — run `claude auth
+  login`" instead of "no token … (run `claude` once)", since starting `claude`
+  does not sign back in.
+
 ## What changed in v0.6.4
 
 - Mistral: the Free plan's API allowance ends on January 1, 2027, as Mistral
