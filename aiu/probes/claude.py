@@ -18,8 +18,8 @@ from pathlib import Path
 import httpx
 
 from aiu.clis import cached, find_cli, run_cli
-from aiu.probes.common import (_humanize_reset, _humanize_reset_unix, _iso_epoch, _json_object,
-                               _malformed_note, _network_note, _plan_name, _with_plan)
+from aiu.probes.common import (Malformed, _humanize_reset, _humanize_reset_unix, _iso_epoch,
+                               _json_object, _malformed_note, _network_note, _plan_name, _with_plan)
 from aiu.rows import Row
 from aiu.util import state_dir
 
@@ -30,19 +30,21 @@ CLAUDE_QUOTA_LABELS = {
     "seven_day": "Weekly (all models)",
     "seven_day_sonnet": "Weekly Sonnet",
     "seven_day_opus": "Weekly Opus",
+    "seven_day_overage_included": "Weekly Fable",
     "seven_day_oauth_apps": "Weekly OAuth Apps",
     "seven_day_cowork": "Weekly Cowork",
     "monthly_limit": "Monthly Limit",
     "extra_usage": "Extra Usage",
 }
 # Windows on one model or product inside the plan's own: full, they stop only that one.
-CLAUDE_SUBLIMITS = {"seven_day_sonnet", "seven_day_opus", "seven_day_oauth_apps",
-                    "seven_day_cowork"}
+CLAUDE_SUBLIMITS = {"seven_day_sonnet", "seven_day_opus", "seven_day_overage_included",
+                    "seven_day_oauth_apps", "seven_day_cowork"}
 CLAUDE_WINDOW = {  # window length in seconds, for advise/alert
     "five_hour": 5 * 3600,
     "seven_day": 7 * 86400,
     "seven_day_sonnet": 7 * 86400,
     "seven_day_opus": 7 * 86400,
+    "seven_day_overage_included": 7 * 86400,
     "seven_day_oauth_apps": 7 * 86400,
     "seven_day_cowork": 7 * 86400,
     "monthly_limit": 30 * 86400,
@@ -234,7 +236,7 @@ def probe_claude(cfg: dict) -> list[Row]:
 
 def _claude_rows(cfg: dict) -> list[Row]:
     """The plugin's reading first; the token read only with claude.read_token,
-    and then only for what the reading lacks (credits, other windows)."""
+    and then only for what the reading lacks (credits, resets, other windows)."""
     reading = _read_claude_usage()
     rows = _claude_usage_rows(reading) if reading else None
     if not cfg.get("read_token"):
@@ -248,14 +250,36 @@ def _claude_rows(cfg: dict) -> list[Row]:
         return [Row("claude", "—", "error",
                     note=f"no reading from Claude Code: install its aiu plugin "
                          f"({CLAUDE_PLUGIN_INSTALL}), or set claude.read_token = true")]
-    token_rows = _probe_claude_token(cfg)
+    at_wall = bool(rows and any(r.kind == "quota" and (r.used or 0) >= 1.0 for r in rows))
+    token_rows = _probe_claude_token(cfg, at_wall=at_wall)
     if not rows:
         return token_rows
     have = {r.metric for r in rows}
     return rows + [r for r in token_rows if r.metric not in have]
 
 
-def _probe_claude_token(cfg: dict) -> list[Row]:
+def _is_at_wall(data: dict) -> bool:
+    """True when any active quota window (except paid Extra Usage) is at 100%+."""
+    for key in CLAUDE_QUOTA_LABELS:
+        if key == "extra_usage":
+            continue
+        entry = data.get(key)
+        if not isinstance(entry, dict) or entry.get("is_enabled") is False:
+            continue
+        util = entry.get("utilization")
+        if isinstance(util, (int, float)) and not isinstance(util, bool) and util >= 100:
+            return True
+    limits = data.get("limits")
+    if isinstance(limits, list):
+        for item in limits:
+            if isinstance(item, dict) and item.get("kind") == "weekly_scoped":
+                pct = item.get("percent")
+                if isinstance(pct, (int, float)) and not isinstance(pct, bool) and pct >= 100:
+                    return True
+    return False
+
+
+def _probe_claude_token(cfg: dict, at_wall: bool = False) -> list[Row]:
     """Claude Code's stored OAuth token, refreshed by `claude auth status` when
     stale, sent to the usage endpoint the Claude apps read. Opt-in only."""
     token, expires_at = _read_claude_token()
@@ -274,10 +298,11 @@ def _probe_claude_token(cfg: dict) -> list[Row]:
         "Authorization": f"Bearer {token}",
         "Content-Type": "application/json",
         "anthropic-beta": "oauth-2025-04-20",
-        "User-Agent": "claude-code/2.1.69",
+        "User-Agent": "claude-cli/2.1.321 (external, cli)",
     }
+    url = f"{ANTHROPIC_USAGE_URL}?cedar_ember=1" + ("&at_wall=1" if at_wall else "")
     try:
-        r = httpx.get(ANTHROPIC_USAGE_URL, headers=headers, timeout=30)
+        r = httpx.get(url, headers=headers, timeout=30)
     except Exception as e:
         return [Row("claude", "—", "error", note=warn + _network_note(e))]
     if r.status_code in (401, 403):
@@ -288,6 +313,14 @@ def _probe_claude_token(cfg: dict) -> list[Row]:
     rows: list[Row] = []
     try:
         data = _json_object(r)
+        if not at_wall and _is_at_wall(data) and data.get("juniper_tide") is None:
+            try:
+                r2 = httpx.get(f"{ANTHROPIC_USAGE_URL}?cedar_ember=1&at_wall=1",
+                               headers=headers, timeout=30)
+                if r2.status_code == 200:
+                    data = _json_object(r2)
+            except Exception:
+                pass
         for key, label in CLAUDE_QUOTA_LABELS.items():
             entry = data.get(key)
             if not entry or entry.get("utilization") is None:
@@ -303,7 +336,9 @@ def _probe_claude_token(cfg: dict) -> list[Row]:
                             reset=reset_h, note=warn.strip(),
                             reset_epoch=_iso_epoch(reset) if reset else None,
                             window_secs=CLAUDE_WINDOW.get(key), sublimit=key in CLAUDE_SUBLIMITS))
+        rows.extend(_claude_scoped_limits(data, warn, {r.metric for r in rows}))
         rows.extend(_claude_credits(data, warn))
+        rows.extend(_claude_resets(data, warn))
     except Exception as e:
         return [Row("claude", "—", "error", note=warn + _malformed_note(e))]
     if not rows:
@@ -313,7 +348,62 @@ def _probe_claude_token(cfg: dict) -> list[Row]:
 
 # Promo dollar grants sit under codenamed keys that change without notice
 # (the Nov-2026 cloud-session credit is "iguana_necktie"), so match on shape.
-CLAUDE_CREDIT_LABELS = {"iguana_necktie": "Cloud Credit"}
+CLAUDE_CREDIT_LABELS = {
+    "iguana_necktie": "Cloud Credit",
+    "wattle_ember": "Fable Credit",
+    "cinder_cove": "Claude Code Credit",
+}
+CLAUDE_RESET_LABELS = {
+    "cedar_ember": "Fable reset",
+    "juniper_tide": "5-Hour Limit reset",
+}
+CLAUDE_MAX_GRANTS = 64
+
+
+def _clean_label(v) -> str | None:
+    if v is None:
+        return None
+    if not isinstance(v, str) or len(v) > 64 or any(c < " " for c in v):
+        raise Malformed("`label` is invalid")
+    return v.strip() or None
+
+
+def _unique(label: str, seen: set[str]) -> str:
+    out, n = label, 2
+    while out in seen:
+        out, n = f"{label} ({n})", n + 1
+    seen.add(out)
+    return out
+
+
+def _claude_scoped_limits(data: dict, warn: str, have: set[str]) -> list[Row]:
+    """Model-scoped weekly sublimits from `limits[]` (e.g. Fable's `weekly_scoped`
+    entry when `seven_day_overage_included` is omitted from the top level)."""
+    limits = data.get("limits")
+    if not isinstance(limits, list):
+        return []
+    rows: list[Row] = []
+    for item in limits[:CLAUDE_USAGE_MAX_WINDOWS]:
+        if not isinstance(item, dict) or item.get("kind") != "weekly_scoped":
+            continue
+        scope = item.get("scope")
+        model = scope.get("model") if isinstance(scope, dict) else None
+        name = _clean_label(model.get("display_name")) if isinstance(model, dict) else None
+        pct = item.get("percent")
+        if not name or not isinstance(pct, (int, float)) or isinstance(pct, bool):
+            continue
+        label = f"Weekly {name}"
+        if label in have:
+            continue
+        have.add(label)
+        reset = item.get("resets_at")
+        rows.append(Row("claude", label, "quota",
+                        used=float(pct) / 100.0, limit=1.0, unit="%",
+                        reset=_humanize_reset(reset) if reset else None,
+                        note=warn.strip(),
+                        reset_epoch=_iso_epoch(reset) if reset else None,
+                        window_secs=7 * 86400, sublimit=True))
+    return rows
 
 
 def _claude_credits(data: dict, warn: str) -> list[Row]:
@@ -321,7 +411,7 @@ def _claude_credits(data: dict, warn: str) -> list[Row]:
     for key, entry in data.items():
         if not isinstance(entry, dict) or entry.get("limit_dollars") is None:
             continue
-        label = CLAUDE_CREDIT_LABELS.get(key, f"Credit ({key})")
+        label = _clean_label(entry.get("label")) or CLAUDE_CREDIT_LABELS.get(key, f"Credit ({key})")
         limit = float(entry["limit_dollars"])
         left = entry.get("remaining_dollars")
         if left is None and entry.get("used_dollars") is not None:
@@ -337,6 +427,85 @@ def _claude_credits(data: dict, warn: str) -> list[Row]:
                         reset=f"expires {_humanize_reset(reset)}" if reset else None,
                         note=note.strip(),
                         reset_epoch=_iso_epoch(reset) if reset else None))
+    return rows
+
+
+def _claude_grant_label(g: dict, key: str) -> str:
+    """Short UI name for a `cedar_ember` grant, matching Claude Code (`Ye`) and
+    Claude Desktop (`nQ`), since `g["label"]` is a long campaign description."""
+    if g.get("gives_back_weekly") is True:
+        return "Fable reset"
+    clears = g.get("clears")
+    clears = clears if isinstance(clears, list) else []
+    gtype = g.get("type")
+    if gtype == "session":
+        return "5-hour reset"
+    if gtype == "weekly":
+        return "Weekly reset"
+    if clears:
+        has_5h = "five_hour" in clears
+        has_other = any(c != "five_hour" for c in clears)
+        if has_5h and not has_other:
+            return "5-hour reset"
+        if has_other and not has_5h:
+            return "Weekly reset"
+        return "Full reset"
+    if gtype == "full":
+        return "Full reset"
+    return _clean_label(g.get("label")) or CLAUDE_RESET_LABELS.get(key, f"Limit reset ({key})")
+
+
+def _claude_resets(data: dict, warn: str) -> list[Row]:
+    """One `credit` row per available rate-limit reset (`cedar_ember`,
+    `juniper_tide`), lost at its `ends_at`, so --alert and the advice flag a
+    reset about to expire unused."""
+    rows: list[Row] = []
+    seen: set[str] = set()
+    for key, entry in data.items():
+        if entry is None:
+            continue
+        if key not in CLAUDE_RESET_LABELS and not (isinstance(entry, dict) and "grants" in entry):
+            continue
+        if not isinstance(entry, dict):
+            raise Malformed(f"`{key}` is not an object")
+        if "grants" not in entry and key == "juniper_tide":
+            if entry.get("eligible") is True and entry.get("available") is True:
+                total = entry.get("resets_per_week", 1)
+                if not isinstance(total, (int, float)) or isinstance(total, bool) or total <= 0:
+                    raise Malformed("invalid grant counts")
+                ends = entry.get("weekly_resets_at")
+                if ends is not None and _iso_time(ends) is None:
+                    raise Malformed("`weekly_resets_at` is not a date")
+                rows.append(Row("claude", _unique(CLAUDE_RESET_LABELS[key], seen), "credit",
+                                used=1.0, limit=float(total), unit="reset",
+                                reset=f"expires {_humanize_reset(ends)}" if ends else None,
+                                note=warn.strip(),
+                                reset_epoch=_iso_epoch(ends) if ends else None))
+            continue
+        grants = entry.get("grants")
+        if not isinstance(grants, list):
+            raise Malformed("`grants` is not a list")
+        if len(grants) > CLAUDE_MAX_GRANTS:
+            raise Malformed("too many `grants`")
+        for g in grants:
+            if not isinstance(g, dict):
+                raise Malformed("a grant is not an object")
+            left, total = g.get("resets_left"), g.get("resets_total")
+            if (not isinstance(left, (int, float)) or isinstance(left, bool)
+                    or not isinstance(total, (int, float)) or isinstance(total, bool)
+                    or total <= 0 or not 0 <= left <= total):
+                raise Malformed("invalid grant counts")
+            if left <= 0:
+                continue
+            ends = g.get("ends_at")
+            if ends is not None and _iso_time(ends) is None:
+                raise Malformed("`ends_at` is not a date")
+            label = _claude_grant_label(g, key)
+            rows.append(Row("claude", _unique(label, seen), "credit",
+                            used=float(left), limit=float(total), unit="reset",
+                            reset=f"expires {_humanize_reset(ends)}" if ends else None,
+                            note=warn.strip(),
+                            reset_epoch=_iso_epoch(ends) if ends else None))
     return rows
 
 

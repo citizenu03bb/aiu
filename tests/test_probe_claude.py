@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from aiu import probes, routing  # noqa: E402
+from aiu import notify, probes, routing  # noqa: E402
 from aiu.probes import claude  # noqa: E402
 
 URL = claude.ANTHROPIC_USAGE_URL
@@ -73,6 +73,7 @@ def test_normal_response(creds, http):
     [call] = http.calls
     assert call.headers["Authorization"] == "Bearer sk-ant-oat01-fake"
     assert call.headers["anthropic-beta"] == "oauth-2025-04-20"
+    assert call.url == f"{URL}?cedar_ember=1"
 
 
 def test_credit_row(creds, http):
@@ -501,15 +502,166 @@ def test_opt_in_with_a_file_and_no_token(home, http):
 def test_new_weekly_windows_from_the_endpoint(creds, http):
     http.on("GET", URL, (200, {
         "seven_day_opus": {"utilization": 10.0, "resets_at": iso(86400)},
+        "seven_day_overage_included": {"utilization": 15.0, "resets_at": iso(86400)},
         "seven_day_oauth_apps": {"utilization": 20.0, "resets_at": iso(86400)},
         "seven_day_cowork": {"utilization": 30.0, "resets_at": iso(86400)}}))
     rows = claude.probe_claude(TOKEN)
-    assert [(r.metric, r.used, r.window_secs) for r in rows] == [
-        ("Weekly Opus", 0.1, 7 * 86400), ("Weekly OAuth Apps", 0.2, 7 * 86400),
-        ("Weekly Cowork", 0.3, 7 * 86400)]
+    assert [(r.metric, r.used, r.window_secs, r.sublimit) for r in rows] == [
+        ("Weekly Opus", 0.1, 7 * 86400, True),
+        ("Weekly Fable", 0.15, 7 * 86400, True),
+        ("Weekly OAuth Apps", 0.2, 7 * 86400, True),
+        ("Weekly Cowork", 0.3, 7 * 86400, True)]
 
 
 def test_only_unknown_kinds_is_absent(home, http, no_token):
     write_usage(home, windows=[{"kind": "spend_limit", "percent_used": 12, "resets_at": None}])
     [row] = claude.probe_claude({})
     assert row.note == NO_READING
+
+
+def test_cedar_ember_and_promo_credits(creds, http, capsys):
+    ends = iso(5 * 86400)
+    http.on("GET", URL, (200, {
+        "wattle_ember": {"label": "Promo Credit", "limit_dollars": 40.0,
+                         "remaining_dollars": 25.0, "resets_at": ends},
+        "cinder_cove": {"limit_dollars": 20.0, "remaining_dollars": 15.0, "resets_at": None},
+        "cedar_ember": {
+            "eligible": True,
+            "grants": [
+                {"id": "g1", "kind": "fable_reset", "resets_total": 1, "resets_left": 1,
+                 "ends_at": ends, "label": "Fable reset"},
+                {"id": "g2", "kind": "fable_reset", "resets_total": 1, "resets_left": 0,
+                 "ends_at": ends, "label": "Used reset"},
+                {"id": "g3", "kind": "fable_reset", "resets_total": 2, "resets_left": 1,
+                 "ends_at": None, "label": None},
+            ],
+        },
+        "pine_spark": {
+            "eligible": True,
+            "grants": [{"id": "g4", "resets_total": 1, "resets_left": 1, "ends_at": None}],
+        },
+    }))
+    rows = by_metric(claude.probe_claude(TOKEN))
+    assert list(rows) == ["Promo Credit", "Claude Code Credit", "Fable reset",
+                          "Fable reset (2)", "Limit reset (pine_spark)"]
+    assert (rows["Promo Credit"].used, rows["Promo Credit"].limit, rows["Promo Credit"].unit) == \
+        (25.0, 40.0, "USD")
+    assert (rows["Claude Code Credit"].used, rows["Claude Code Credit"].limit) == (15.0, 20.0)
+    fable = rows["Fable reset"]
+    assert (fable.kind, fable.used, fable.limit, fable.unit) == ("credit", 1.0, 1.0, "reset")
+    assert fable.reset.startswith("expires in 4d") or fable.reset.startswith("expires in 5d")
+    assert fable.reset_epoch == pytest.approx(time.time() + 5 * 86400, abs=5)
+    second = rows["Fable reset (2)"]
+    assert (second.used, second.limit, second.reset, second.reset_epoch) == (1.0, 2.0, None, None)
+    assert notify.alert([fable], notify=False) == 1
+    assert "claude · Fable reset: 1.00 reset unspent, expires in" in capsys.readouterr().out
+
+
+def test_wattle_ember_fallback_label(creds, http):
+    http.on("GET", URL, (200, {
+        "wattle_ember": {"label": None, "limit_dollars": 40.0, "remaining_dollars": 10.0}}))
+    [row] = claude.probe_claude(TOKEN)
+    assert (row.metric, row.used, row.limit) == ("Fable Credit", 10.0, 40.0)
+
+
+def test_at_wall_fallback_when_endpoint_reports_exhausted_quota(creds, http):
+    ends = iso(2 * 86400)
+    first = usage(five_hour={"utilization": 100.0, "resets_at": iso(3600)}, juniper_tide=None)
+    second = usage(five_hour={"utilization": 100.0, "resets_at": iso(3600)},
+                   juniper_tide={"eligible": True, "grants": [
+                       {"id": "j1", "resets_total": 1, "resets_left": 1, "ends_at": ends}]})
+    http.on("GET", URL, (200, first), (200, second))
+    rows = by_metric(claude.probe_claude(TOKEN))
+    assert [c.url for c in http.calls] == [
+        f"{URL}?cedar_ember=1",
+        f"{URL}?cedar_ember=1&at_wall=1",
+    ]
+    reset = rows["5-Hour Limit reset"]
+    assert (reset.kind, reset.used, reset.limit, reset.unit) == ("credit", 1.0, 1.0, "reset")
+    assert reset.reset.startswith("expires in 1d") or reset.reset.startswith("expires in 2d")
+
+
+def test_at_wall_fallback_keeps_first_response_on_retry_failure(creds, http):
+    first = usage(five_hour={"utilization": 100.0, "resets_at": iso(3600)}, juniper_tide=None)
+    http.on("GET", URL, (200, first), (500, {"error": "failed"}))
+    rows = by_metric(claude.probe_claude(TOKEN))
+    assert len(http.calls) == 2
+    assert rows["5-Hour Limit"].used == 1.0
+
+
+def test_at_wall_single_request_when_plugin_file_shows_full_quota(home, http):
+    write_creds(home)
+    write_usage(home, windows=[
+        {"kind": "five_hour", "percent_used": 100, "resets_at": iso(3600)},
+        {"kind": "seven_day", "percent_used": 40, "resets_at": iso(86400)},
+    ])
+    http.on("GET", URL, (200, usage(
+        five_hour={"utilization": 100.0, "resets_at": iso(3600)},
+        juniper_tide={"eligible": True, "grants": [
+            {"id": "j1", "resets_total": 1, "resets_left": 1, "ends_at": iso(86400)}]},
+    )))
+    rows = by_metric(claude.probe_claude(TOKEN))
+    assert [c.url for c in http.calls] == [f"{URL}?cedar_ember=1&at_wall=1"]
+    assert "5-Hour Limit reset" in rows
+
+
+@pytest.mark.parametrize("bad_reset", [
+    "not-an-object",
+    {"eligible": True, "grants": "not-a-list"},
+    {"eligible": True, "grants": ["not-a-dict"]},
+    {"eligible": True, "grants": [{"resets_total": 1, "resets_left": 1}] * 65},
+    {"eligible": True, "grants": [{"resets_total": 0, "resets_left": 0}]},
+    {"eligible": True, "grants": [{"resets_total": 1, "resets_left": 2}]},
+    {"eligible": True, "grants": [{"resets_total": 1, "resets_left": -1}]},
+    {"eligible": True, "grants": [{"resets_total": True, "resets_left": 1}]},
+    {"eligible": True, "grants": [{"resets_total": 1, "resets_left": 1, "ends_at": "yesterday"}]},
+    {"eligible": True, "grants": [{"resets_total": 1, "resets_left": 1, "label": "bad\nlabel"}]},
+])
+def test_malformed_reset_grants(creds, http, bad_reset):
+    http.on("GET", URL, (200, usage(cedar_ember=bad_reset)))
+    [row] = claude.probe_claude(TOKEN)
+    assert row.kind == "error" and row.note.startswith("malformed response:")
+
+
+def test_live_cedar_ember_juniper_tide_and_weekly_scoped_limits(creds, http):
+    ends_fable = iso(5 * 86400)
+    ends_full = iso(29 * 86400)
+    reset_week = iso(2 * 86400)
+    payload = usage(
+        limits=[
+            {"kind": "session", "group": "session", "percent": 16, "resets_at": iso(3600)},
+            {"kind": "weekly_all", "group": "weekly", "percent": 88, "resets_at": reset_week},
+            {"kind": "weekly_scoped", "group": "weekly", "percent": 100, "resets_at": reset_week,
+             "scope": {"model": {"id": None, "display_name": "Fable"}, "surface": None}},
+        ],
+        cedar_ember={
+            "eligible": True,
+            "grants": [
+                {"id": "launch-2610-fable-week",
+                 "label": "New model launch: one Fable reset for Pro and Team Standard, launch week only",
+                 "resets_total": 1, "resets_left": 1, "ends_at": ends_fable,
+                 "clears": ["five_hour", "seven_day_overage_included"],
+                 "type": "full", "gives_back_weekly": True},
+                {"id": "full-reset-2611",
+                 "label": "One full limit reset (November 2026)",
+                 "resets_total": 1, "resets_left": 1, "ends_at": ends_full,
+                 "clears": ["five_hour", "seven_day", "seven_day_overage_included"],
+                 "type": "full", "gives_back_weekly": False},
+            ],
+        },
+        juniper_tide={
+            "eligible": False, "ineligible_reason": "not_at_wall",
+            "available": False, "resets_per_week": 1, "weekly_resets_at": None,
+        },
+    )
+    http.on("GET", URL, (200, payload))
+    rows = by_metric(claude.probe_claude(TOKEN))
+    assert http.calls[0].headers["User-Agent"] == "claude-cli/2.1.321 (external, cli)"
+    assert "Weekly Fable" in rows
+    assert (rows["Weekly Fable"].used, rows["Weekly Fable"].sublimit) == (1.0, True)
+    assert "Fable reset" in rows and "Full reset" in rows
+    assert (rows["Fable reset"].used, rows["Fable reset"].limit, rows["Fable reset"].unit) == \
+        (1.0, 1.0, "reset")
+    assert (rows["Full reset"].used, rows["Full reset"].limit, rows["Full reset"].unit) == \
+        (1.0, 1.0, "reset")
+
