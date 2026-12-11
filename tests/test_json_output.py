@@ -142,6 +142,15 @@ def answers(home, http, monkeypatch):
          "apiZone": "global", "serviceTier": "standard", "price": 0.000001275},
         {"billingMetric": "mistral-large", "billingGroup": "input", "eventType": "api_tokens",
          "apiZone": "global", "serviceTier": "standard", "price": 0.000002}]})))
+    http.on("GET", mistral.MISTRAL_TRPC + "billing.credits", (200, trpc(MISTRAL_CREDITS)))
+
+
+# The console's prepaid balance: the package's `Credits` row, which MAIN had not.
+MISTRAL_CREDITS = {"wallet_amount": 10, "credit_notes_amount": 2.5, "ongoing_usage_balance": 0,
+                   "currency": "EUR", "minimum_credits_purchase": 10, "maximum_credits_purchase": 25000}
+MISTRAL_CREDITS_ROW = {"provider": "mistral", "metric": "Credits", "kind": "balance", "used": 12.5,
+                       "limit": None, "unit": "EUR", "reset": None, "note": "", "reset_epoch": None,
+                       "window_secs": None, "sublimit": False, "plan": ""}
 
 
 def failures(home, http, monkeypatch):
@@ -243,7 +252,8 @@ def since_main(out: str) -> str:
     Gemini's note without agy (task W), Codex's when not signed in (task V),
     each row's `sublimit`, and each row's `plan` (plan pills): Codex's, which
     MAIN put in its first row's note, on every Codex row that is not an error;
-    no other client here says one."""
+    no other client here says one; and Mistral's `Credits` balance after its
+    allowances, when they answered."""
     assert out.startswith("{\n") and '"schema"' not in out and '"early_pace"' not in out
     out = out.replace("{\n", f'{{\n  "schema": {render.JSON_SCHEMA},\n', 1)
     out = out.replace(GEMINI_NOTE_MAIN, GEMINI_NOTE).replace(CODEX_NOTE_MAIN, CODEX_NOTE)
@@ -260,6 +270,10 @@ def since_main(out: str) -> str:
             if key == "window_secs":
                 rows[-1]["sublimit"] = row["provider"] == "claude" and row["metric"] in SUBLIMITS_MAIN
                 rows[-1]["plan"] = plan
+    last = max((i for i, r in enumerate(rows) if r["provider"] == "mistral" and r["kind"] == "quota"),
+               default=None)
+    if last is not None:
+        rows.insert(last + 1, dict(MISTRAL_CREDITS_ROW))
     return json.dumps({**snap, "rows": rows}, indent=2) + "\n"
 
 

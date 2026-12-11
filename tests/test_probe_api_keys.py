@@ -476,8 +476,9 @@ def test_env_file_mistral_cookie_only_when_named(monkeypatch, env_file, http):
             (200, {"result": {"data": {"json": {"groups": [], "metadata": {"hasMore": False}}}}}))
     http.on("GET", mistral.MISTRAL_TRPC + "usage.prices",
             (200, {"result": {"data": {"json": {"prices": []}}}}))
-    vibe, api = mistral.probe_mistral(named["mistral"])
-    assert vibe.kind == api.kind == "quota"
+    http.on("GET", mistral.MISTRAL_TRPC + "billing.credits", (200, {"result": {"data": {"json": {"wallet_amount": 0, "credit_notes_amount": 0, "ongoing_usage_balance": 0, "currency": "EUR"}}}}))
+    vibe, api, credits = mistral.probe_mistral(named["mistral"])
+    assert vibe.kind == api.kind == "quota" and credits.kind == "balance"
     assert {c.headers["Cookie"] for c in http.calls} == {"ory_session=abc; csrf=x"}
 
 

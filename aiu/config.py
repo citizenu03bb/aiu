@@ -76,8 +76,9 @@ key_env = "DEEPSEEK_API_KEY"
 enabled = false
 key_env = "OPENROUTER_API_KEY"
 
-# Mistral's monthly allowances (Vibe Code + API, €8.5 each on Free) are only
-# readable with the admin.mistral.ai browser session (API keys are rejected).
+# Mistral's monthly allowances (Vibe Code + API, €8.5 each on Free; Free's API
+# one ends on 2027-01-01) and prepaid credits are only readable with the
+# admin.mistral.ai browser session (API keys are rejected).
 # That session can also create keys and change billing, and Mistral's terms
 # forbid extracting content "other than as permitted": the import says more.
 # Sign in there, then run `aiu cookie import mistral --browser firefox` (or
@@ -165,9 +166,9 @@ key_env = "DEEPSEEK_API_KEY"
 enabled = false
 key_env = "OPENROUTER_API_KEY"
 
-# Les forfaits mensuels de Mistral (Vibe Code + API, 8,5 € chacun en Free) ne se
-# lisent qu'avec la session navigateur d'admin.mistral.ai (les clés API sont
-# refusées). Cette session peut aussi créer des clés et modifier la facturation,
+# Les forfaits mensuels de Mistral (Vibe Code + API, 8,5 € chacun en Free ; celui
+# de l'API s'arrête le 2027-01-01 en Free) et les crédits prépayés ne se lisent
+# qu'avec la session navigateur d'admin.mistral.ai (les clés API sont refusées). Cette session peut aussi créer des clés et modifier la facturation,
 # et les conditions de Mistral interdisent d'extraire du contenu « other than as
 # permitted » : l'import en dit plus. Connecte-toi, puis lance
 # `aiu cookie import mistral --browser firefox` (ou chrome, chromium, brave) :

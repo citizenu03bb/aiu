@@ -151,7 +151,8 @@ attributed to Google staff apply it to running `agy` from another agent.
 
 `aiu --alert` flags long windows projected to lose ≥5% of their cap at a reset
 within 48h, windows projected to sit empty ≥24h before their reset, promo
-credits with ≥25% unspent within 14 days of expiry, and probe errors, and
+credits with ≥25% unspent within 14 days of expiry, a Mistral credit balance
+at zero when the API you used this month needs it, and probe errors, and
 shows them in **one** desktop notification. On GNOME it goes through
 `org.gtk.Notifications`: each run replaces that notification in place (its
 title gives the snapshot time), and a run with nothing to report withdraws it,
@@ -192,7 +193,7 @@ cached env, nothing global. Config: `~/.config/ai-usage/config.toml`
 | `deepseek`   | remaining balance            | a normal API key |
 | `openrouter` | total spend + remaining credits | `aiu login openrouter` (or a normal API key) |
 | `gemini`     | Antigravity 5h + weekly quotas (Gemini, Claude and GPT, per model) | the Antigravity CLI `agy`, installed and signed in (see [gemini](#gemini)) |
-| `mistral`    | monthly Vibe Code + API allowance (€ spent / € included) | the admin.mistral.ai **session cookie** (no API key works) |
+| `mistral`    | monthly Vibe Code + API allowance (€ spent / € included), prepaid credit balance | the admin.mistral.ai **session cookie** (no API key works) |
 
 **`codex`** covers OpenAI usage that runs on a ChatGPT subscription (the Codex
 CLI and Pi both sign in via ChatGPT OAuth — no API key). It's a quota, not API
@@ -212,9 +213,16 @@ Codex is missing ("install it"), signed out ("run `codex` to sign in") or
 speaks a protocol aiu does not know ("update aiu or Codex"). If you *also* hit
 the OpenAI API directly, enable `openai` separately.
 
-**`mistral`** reports the two allowances every Mistral plan includes, Free
-included: €8.5/month for Vibe Code and €8.5/month for API/Studio, both reset on
-the 1st of the calendar month (local time), not on the renewal date. There is
+**`mistral`** reports the two allowances Mistral plans include, €8.5/month for
+Vibe Code and €8.5/month for API/Studio on Free, both reset on the 1st of the
+calendar month (local time), not on the renewal date, and the prepaid credit
+balance (`Credits`, as the console's Billing page adds it up). Free's API
+allowance ends on January 1, 2027 (Mistral's notice of December 2026): from
+then on Free keeps its Vibe allowance, has no `API Monthly` row, and every API
+request draws on the credits, paused at a zero balance. Until then the row's
+note gives the date. If you used the API this month and the balance is zero,
+`--alert` warns, from 14 days before that date. Paid plans, and a plan aiu
+cannot read (no Vibe), keep both allowances. There is
 no public usage API, and API keys are rejected (verified Oct 2026: the Vibe key
 only opens `/api/vibe/whoami`). `aiu` calls the same tRPC endpoints as the
 console's Usage page (`usage.costBreakdown` for tokens per billing metric,
@@ -630,8 +638,8 @@ and this project is not affiliated with Anthropic, OpenAI, Google or Mistral AI:
   the plan its interactive mode with a status line of aiu's own; `agy` makes
   its own requests with its own sign-in;
 - `mistral`: the admin console's tRPC endpoints
-  (`admin.mistral.ai/api/local-trpc/`, `usage.costBreakdown` and
-  `usage.prices`), with the browser session you imported. Mistral's terms
+  (`admin.mistral.ai/api/local-trpc/`, `usage.costBreakdown`,
+  `usage.prices` and `billing.credits`), with the browser session you imported. Mistral's terms
   forbid extracting content "other than as permitted" (see `mistral` above).
   The plan comes from Mistral Vibe (`vibe-app-server`), which makes its own
   request with its own key.

@@ -149,6 +149,9 @@ def cookie(monkeypatch, http):
             (200, {"result": {"data": {"json": {"groups": [], "metadata": {"hasMore": False}}}}}))
     http.on("GET", mistral.MISTRAL_TRPC + "usage.prices",
             (200, {"result": {"data": {"json": {"prices": []}}}}))
+    http.on("GET", mistral.MISTRAL_TRPC + "billing.credits", (200, {"result": {"data": {"json": {"wallet_amount": 0, "credit_notes_amount": 0, "ongoing_usage_balance": 0, "currency": "EUR"}}}}))
+    # Before Free's API budget ends: both allowances (test_mistral.py covers after).
+    monkeypatch.setattr(mistral, "FREE_API_ENDS", mistral.datetime(9999, 1, 1))
     return {"key_env": "MISTRAL_ADMIN_COOKIE"}
 
 
@@ -157,7 +160,9 @@ def test_mistral_plan_from_vibe(home, tmp_path, cookie, monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "should-not-reach-vibe")
     log = fake_vibe(tmp_path)
     rows = mistral.probe_mistral(cookie)
-    assert [(r.metric, r.plan) for r in rows] == [("Vibe Monthly", "Free"), ("API Monthly", "Free")]
+    assert [(r.metric, r.plan) for r in rows] == [("Vibe Monthly", "Free"), ("API Monthly", "Free"),
+                                                  ("Credits", "Free")]
+    assert rows[1].note == "€0.00 / €8.50 ; Free's API budget ends 9999-01-01"
     assert rows[0].note.startswith("€0.00")  # the allowance stays in the note
     sent = json.loads(log.read_text())
     assert [m["method"] for m in sent["msgs"]] == ["initialize", "initialized", "session/start", "account/read"]
@@ -198,7 +203,7 @@ def test_mistral_plan_names(home, tmp_path, cookie, plan, shown):
 def test_mistral_without_a_plan(home, tmp_path, cookie, account, start_error):
     fake_vibe(tmp_path, account, start_error)
     rows = mistral.probe_mistral(cookie)
-    assert [r.kind for r in rows] == ["quota", "quota"] and {r.plan for r in rows} == {""}
+    assert [r.kind for r in rows] == ["quota", "quota", "balance"] and {r.plan for r in rows} == {""}
     cache = json.loads((home / ".local" / "state" / "aiu" / "readings" / "mistral-plan.json").read_text())
     assert cache["value"] == "" and cache["ttl"] == mistral.VIBE_PLAN_TTL_FAILED
 

@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Probe: Mistral (monthly included allowances: Vibe Code + API/Studio).
+"""Probe: Mistral (monthly included allowances: Vibe Code + API/Studio, and
+the prepaid credit balance).
 
-Every plan, Free included, gets two € allowances reset on the 1st of the
-calendar month. No API key reads them (Oct 2026: the Vibe key only opens
-/api/vibe/whoami); the admin console's Usage page calls tRPC endpoints that
+Every plan gets two € allowances reset on the 1st of the calendar month,
+except Free from FREE_API_ENDS on: Mistral's notice of December 2026 ends
+Free's API budget on January 1, 2027, keeps its Vibe usage as it is, and from
+then on draws all API usage from prepaid credits, paused at a zero balance
+("out of credits"). The balance is the console's own `billing.credits`
+(wallet + credit notes, as its Billing page adds them). No API key reads
+them (Oct 2026: the Vibe key only opens /api/vibe/whoami); the admin console's Usage page calls tRPC endpoints that
 accept the browser session cookie only. They return token counts per billing
 metric and a price list; € spent is their product, which matches the
 dashboard's "Total Estimated Cost" to the cent.
@@ -34,6 +39,10 @@ from aiu.rows import Row
 
 MISTRAL_TRPC = "https://admin.mistral.ai/api/local-trpc/"
 MISTRAL_ALLOWANCE_EUR = 8.5  # each allowance, Free plan; override per config
+# Free's API budget ends here (local time, as the console counts months); the
+# Vibe allowance stays. Paid plans and an unknown plan keep both allowances.
+FREE_API_ENDS = datetime(2027, 1, 1)
+FREE_API_NOTICE = 14 * 86400  # warn this long before, if the API was used this month
 # usage_type -> price eventType; anything unlisted is priced per token.
 MISTRAL_EVENT = {
     "ocr": "api_pages", "vibe_ocr": "api_pages",
@@ -45,8 +54,9 @@ MISTRAL_EVENT = {
 }
 
 
-def _mistral_trpc(proc: str, payload: dict, cookie: str) -> dict:
-    r = httpx.get(MISTRAL_TRPC + proc, params={"input": json.dumps(payload)},
+def _mistral_trpc(proc: str, payload: dict | None, cookie: str) -> dict:
+    """One tRPC query; payload None for a procedure that takes no input."""
+    r = httpx.get(MISTRAL_TRPC + proc, params=None if payload is None else {"input": json.dumps(payload)},
                   headers={"Cookie": cookie, "Accept": "application/json", "User-Agent": "aiu/1.0"},
                   timeout=30, follow_redirects=False)
     if r.is_redirect or r.status_code in (401, 403):  # no session -> login redirect
@@ -161,6 +171,38 @@ def _ask_vibe_plan(exe: str) -> tuple[str, float]:
     return plan, VIBE_PLAN_TTL if plan else VIBE_PLAN_TTL_FAILED
 
 
+def _credits_row(cookie: str, spend: dict[str, float], free: bool, now: datetime) -> Row:
+    """The prepaid balance, with limit=0 (a floor --alert watches) only when
+    an empty balance stops API usage seen this month."""
+    try:
+        c = _mistral_trpc("billing.credits", None, cookie)
+        balance = float(c["wallet_amount"]) + float(c.get("credit_notes_amount") or 0)
+        ongoing = float(c.get("ongoing_usage_balance") or 0)
+        currency = str(c.get("currency") or "EUR")[:8]
+    except PermissionError as e:
+        return Row("mistral", "Credits", "balance", note=f"session rejected ({e.args[0]})")
+    except httpx.HTTPStatusError as e:
+        return Row("mistral", "Credits", "balance", note=f"HTTP {e.response.status_code}")
+    except (Malformed, KeyError, TypeError, ValueError) as e:
+        return Row("mistral", "Credits", "balance", note=_malformed_note(e))
+    except Exception as e:
+        return Row("mistral", "Credits", "balance", note=_network_note(e))
+    notes = [tr("{amount} {currency} of usage not yet deducted", amount=f"{ongoing:.2f}", currency=currency)] \
+        if ongoing > 0 else []
+    floor = None
+    if free and spend["api"] > 0 and balance <= 0:
+        ends = FREE_API_ENDS.astimezone()
+        if now >= ends:
+            notes.append(tr("API requests are paused until you add credits"))
+            floor = 0.0
+        elif (ends - now).total_seconds() <= FREE_API_NOTICE:
+            notes.append(tr("from {date} the API draws only on these credits",
+                            date=ends.strftime("%Y-%m-%d")))
+            floor = 0.0
+    return Row("mistral", "Credits", "balance", used=round(balance, 2), limit=floor, unit=currency,
+               note=" ; ".join(notes))
+
+
 def _vibe_plan(cfg: dict) -> str:
     exe = find_cli("vibe_cmd", cfg, VIBE_LOCATIONS)
     return _plan_name(cached(VIBE_PLAN_CACHE, lambda: _ask_vibe_plan(exe))) if exe else ""
@@ -197,18 +239,28 @@ def probe_mistral(cfg: dict) -> list[Row]:
         return [Row("mistral", "—", "error", note=_malformed_note(e))]
     warn = (f" ; {unpriced} unpriced group(s)" if unpriced else "") + \
            (" ; partial (more pages)" if (usage.get("metadata") or {}).get("hasMore") else "")
+    plan = _vibe_plan(cfg)
+    free = plan.casefold() == "free"
+    api_ended = free and now.astimezone() >= FREE_API_ENDS.astimezone()
     rows = []
     for metric, kind in (("Vibe Monthly", "vibe"), ("API Monthly", "api")):
+        if kind == "api" and api_ended:
+            continue  # Free has no API allowance any more: the credits row says what is left
         allowance = float(cfg.get(f"{kind}_allowance_eur", MISTRAL_ALLOWANCE_EUR))
         if allowance <= 0:
             continue
+        note = f"€{spend[kind]:.2f} / €{allowance:.2f}"
+        if kind == "api" and free:
+            note += " ; " + tr("Free's API budget ends {date}",
+                               date=FREE_API_ENDS.strftime("%Y-%m-%d"))
         rows.append(Row("mistral", metric, "quota",
                         used=spend[kind] / allowance, limit=1.0, unit="%",
                         reset=_humanize_reset(reset.isoformat()),
-                        note=f"€{spend[kind]:.2f} / €{allowance:.2f}" + warn,
+                        note=note + warn,
                         reset_epoch=reset.timestamp(),
                         window_secs=int((reset - start).total_seconds())))
-    return _with_plan(rows, _vibe_plan(cfg)) if rows else rows
+    rows.append(_credits_row(cookie, spend, free, now.astimezone()))
+    return _with_plan(rows, plan)
 
 
 # The Probe protocol (aiu.probes): what collect() and `aiu config` read.

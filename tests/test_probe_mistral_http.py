@@ -13,6 +13,9 @@ from aiu.probes import mistral  # noqa: E402
 
 USAGE_URL = mistral.MISTRAL_TRPC + "usage.costBreakdown"
 PRICES_URL = mistral.MISTRAL_TRPC + "usage.prices"
+CREDITS_URL = mistral.MISTRAL_TRPC + "billing.credits"
+CREDITS = {"wallet_amount": 10, "credit_notes_amount": 0, "ongoing_usage_balance": 1.5, "currency": "EUR",
+           "minimum_credits_purchase": 10, "maximum_credits_purchase": 25000}
 
 
 def trpc(payload):
@@ -38,9 +41,13 @@ def cookie(monkeypatch):
 def test_normal_response(cookie, http):
     http.on("GET", USAGE_URL, (200, trpc(GROUPS)))
     http.on("GET", PRICES_URL, (200, trpc(PRICES)))
-    vibe, api = mistral.probe_mistral(CFG)
+    http.on("GET", CREDITS_URL, (200, trpc(CREDITS)))
+    vibe, api, credits = mistral.probe_mistral(CFG)
     assert vibe.used == pytest.approx(1.275 / 8.5) and vibe.note == "€1.28 / €8.50"
     assert api.used == 0
+    assert (credits.kind, credits.used, credits.unit, credits.limit) == ("balance", 10, "EUR", None)
+    assert credits.note == "1.50 EUR of usage not yet deducted"
+    assert http.to(CREDITS_URL)[0].params is None  # the procedure takes no input
     usage_call = http.to(USAGE_URL)[0]
     assert usage_call.headers["Cookie"] == "ory_session_x=fake; csrf_token=fake"
     span = json.loads(usage_call.params["input"])["json"]
@@ -75,7 +82,8 @@ def test_bad_cookie_header_never_quoted(cookie, http):
 def test_empty_month(cookie, http):
     http.on("GET", USAGE_URL, (200, trpc({"groups": None, "metadata": None})))
     http.on("GET", PRICES_URL, (200, trpc({"prices": None})))
-    vibe, api = mistral.probe_mistral(CFG)
+    http.on("GET", CREDITS_URL, (200, trpc(CREDITS)))
+    vibe, api, _ = mistral.probe_mistral(CFG)
     assert vibe.used == 0 and api.used == 0 and vibe.note == "€0.00 / €8.50"
 
 

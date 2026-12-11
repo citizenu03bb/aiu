@@ -234,6 +234,20 @@
       "sublimit": false,
       "plan": "",
       "used_pct": 47.1
+    },
+    {
+      "provider": "mistral",
+      "metric": "Credits",
+      "kind": "balance",
+      "used": 12.5,
+      "limit": null,
+      "unit": "EUR",
+      "reset": null,
+      "note": "",
+      "reset_epoch": null,
+      "window_secs": null,
+      "sublimit": false,
+      "plan": ""
     }
   ],
   "advice": [

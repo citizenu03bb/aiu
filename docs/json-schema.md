@@ -67,7 +67,7 @@ One per metric a probe read, or one `error` row for a probe that failed.
 | `kind` | string: `quota`, `spend`, `balance`, `credit` or `error` | no | extension |
 | `used` | number. `quota`: fraction used, 0 to 1; `spend`, `balance`: amount; `credit`: amount left | yes | extension |
 | `used_pct` | number, `used` × 100 rounded to 0.1. Only on a `quota` row whose `used` is a number; absent otherwise | absent | extension |
-| `limit` | number. `quota`: 1; `credit`: the grant; otherwise a budget when known | yes | extension (credit) |
+| `limit` | number. `quota`: 1; `credit`: the grant; `balance`: the floor at which requests you are making stop (Mistral's `Credits` at 0 once Free's API budget is over or about to be), null otherwise; otherwise a budget when known | yes | extension (credit), `--alert` (balance) |
 | `unit` | string: `%`, `USD`, `CNY`…, `reset` on a Codex rate-limit reset (a `credit` of 1, `used` 1 while it is unused), may be empty | no | extension |
 | `reset` | string, human (`in 2h 0m`, `expires in 10d 0h`, `now`) | yes | extension, when `reset_epoch` is null |
 | `note` | string, may be empty: allowance, the age of an old Claude Code reading (`Claude Code reading from 2h 5m ago`), or why an `error` row failed | no | extension (beside the provider's name, the first note among its rows) |
