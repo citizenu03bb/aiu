@@ -660,6 +660,10 @@ no other network call. No probe writes to another program's files.
 
 ## What changed in v0.6.5
 
+- Claude: when Claude Code has signed itself out (its sign-in reached its time
+  limit), the `claude` row says "Claude Code signed out — run `claude auth
+  login`" instead of "no token … (run `claude` once)", since starting `claude`
+  does not sign back in.
 - With `claude.read_token = true`, `claude` requests and shows promotional
   rate-limit resets (`Fable reset` via `cedar_ember=1`, and `5-Hour Limit reset`
   via `at_wall=1` when a quota is at 100 %), as `credit` rows (`unit = "reset"`)

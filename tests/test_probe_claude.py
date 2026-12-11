@@ -191,6 +191,20 @@ def test_unusable_credentials_file(home, http, content):
     assert http.calls == []
 
 
+
+def test_signed_out_by_claude_code(home, http):
+    # Claude Code ends a sign-in after a time limit: it blanks both tokens and
+    # records why. Running `claude` does not sign back in; the note says what does.
+    p = home / ".claude" / ".credentials.json"
+    p.parent.mkdir()
+    p.write_text(json.dumps({"claudeAiOauth": {
+        "accessToken": "", "refreshToken": "", "expiresAt": 0,
+        "subscriptionType": "pro", "loginEnded": "time_limit"}}))
+    [row] = claude.probe_claude(TOKEN)
+    assert row.kind == "error"
+    assert row.note == "Claude Code signed out — run `claude auth login`"
+    assert http.calls == []
+
 def test_expired_token_without_cli(home, http):
     # No `claude` on PATH to refresh it: the stale token is tried, with a warning.
     write_creds(home, token="stale", expires_in=-3600)
