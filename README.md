@@ -652,6 +652,17 @@ no other network call. No probe writes to another program's files.
 ## Notes / limits
 - On-demand only by design. Wrap in `watch` or a cron if you want polling.
 
+## What changed in v0.6.4
+
+- Mistral: the Free plan's API allowance ends on January 1, 2027, as Mistral
+  announced in December 2026. From then on Free shows its Vibe allowance and no
+  `API Monthly` row; until then that row's note gives the date. Paid plans keep
+  both allowances.
+- Mistral: a new `Credits` row shows the prepaid balance, as the console's
+  Billing page adds it up. Once Free's API budget is over, every API request
+  draws on it and pauses at zero. `aiu --alert` warns when the balance is empty
+  and you used the API this month, from 14 days before the change.
+
 ## What changed in v0.6.3
 
 - The GNOME extension is distributed through GitHub Releases only. Tagged
