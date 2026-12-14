@@ -97,11 +97,12 @@ def spawn(argv: Sequence[str], timeout: float, keep_env: Sequence[str] = (),
         proc.wait()
 
 
-def run_cli(argv: Sequence[str], timeout: float, input: str = "") -> tuple[int, str] | None:
+def run_cli(argv: Sequence[str], timeout: float, input: str = "",
+            cwd: str | None = None) -> tuple[int, str] | None:
     """Run argv to completion with `input` on stdin: (exit code, stdout), the code
     negative when the timeout killed it. None when it could not start."""
     try:
-        with spawn(argv, timeout) as proc:
+        with spawn(argv, timeout, cwd=cwd) as proc:
             out, _ = proc.communicate(input)
             return proc.returncode, out
     except OSError:

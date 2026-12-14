@@ -75,11 +75,24 @@ FR = {
     "not signed in: run `codex` to sign in": "pas connecté : lance `codex` pour te connecter",
     "codex app-server did not understand aiu: update aiu or Codex":
         "codex app-server n'a pas compris aiu : mets à jour aiu ou Codex",
+    "install the Grok Build CLI (grok) to read the Grok quota":
+        "installe la CLI Grok Build (grok) pour lire le quota Grok",
+    "grok usage timed out": "grok usage n'a pas répondu à temps",
+    "grok usage exited with code {code} (is grok signed in?)":
+        "grok usage a quitté avec le code {code} (grok est-il connecté ?)",
+    "grok could not be started": "impossible de lancer grok",
+    "Grok usage is managed by your team": "l'usage Grok est géré par ton équipe",
+    "Grok is using an API key (no plan quota)": "Grok utilise une clé API (pas de quota de forfait)",
+    "Grok is using a custom model endpoint (no plan quota)":
+        "Grok utilise un point d'accès de modèle personnalisé (pas de quota de forfait)",
+    "Grok deployment meters its own usage": "ce déploiement Grok mesure son propre usage",
+    "Grok returned no billing data": "Grok n'a renvoyé aucune donnée de facturation",
     # --advise
     "deep reasoning / agentic": "raisonnement profond / agentique",
     "volume / throwaway tasks (Flash)": "volume / tâches jetables (Flash)",
     "second coding voice / diversity": "2e voix de code / diversité",
     "Vibe / Le Chonk (1M context)": "Vibe / Le Chonk (contexte 1M)",
+    "Grok Build / coding": "Grok Build / code",
     "{metric} {used}/{limit} {unit}, expires in {ttr} (≈{per_day} {unit}/day to use it all)":
         "{metric} {used}/{limit} {unit}, expire dans {ttr} (≈{per_day} {unit}/jour pour tout utiliser)",
     "{metric} {left}% free: runs dry in ~{runway}, reset in {ttr} → ~{gap} without {provider}":

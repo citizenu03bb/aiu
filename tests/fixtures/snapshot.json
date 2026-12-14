@@ -219,6 +219,21 @@
       "window_secs": null,
       "sublimit": false,
       "plan": ""
+    },
+    {
+      "provider": "grok",
+      "metric": "Usage Limit",
+      "kind": "quota",
+      "used": 0.0,
+      "limit": 1.0,
+      "unit": "%",
+      "reset": "in 15d 0h",
+      "note": "",
+      "reset_epoch": 1794296000.0,
+      "window_secs": null,
+      "sublimit": false,
+      "plan": "Free",
+      "used_pct": 0.0
     }
   ],
   "advice": [
@@ -254,6 +269,17 @@
       "pace_from_history": false,
       "early_pace": false,
       "detail": "Cloud Credit 31.50/50 USD, expires in 10d0h (\u22483.15 USD/day to use it all)"
+    },
+    {
+      "provider": "grok",
+      "metric": "Usage Limit",
+      "status": "?",
+      "ttr_secs": 1296000,
+      "leftover": null,
+      "runway_secs": null,
+      "pace_from_history": false,
+      "early_pace": false,
+      "detail": "Usage Limit 100% free, reset in 15d0h (unknown pace)"
     },
     {
       "provider": "codex",

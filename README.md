@@ -194,6 +194,7 @@ cached env, nothing global. Config: `~/.config/ai-usage/config.toml`
 | `openrouter` | total spend + remaining credits | `aiu login openrouter` (or a normal API key) |
 | `gemini`     | Antigravity 5h + weekly quotas (Gemini, Claude and GPT, per model) | the Antigravity CLI `agy`, installed and signed in (see [gemini](#gemini)) |
 | `mistral`    | monthly Vibe Code + API allowance (€ spent / € included), prepaid credit balance | the admin.mistral.ai **session cookie** (no API key works) |
+| `grok`       | Grok / Grok Build plan quota (+ Extra Usage when pay-as-you-go is active) | the Grok Build CLI `grok`, installed and signed in (see [grok](#grok)) |
 
 **`codex`** covers OpenAI usage that runs on a ChatGPT subscription (the Codex
 CLI and Pi both sign in via ChatGPT OAuth — no API key). It's a quota, not API
@@ -619,6 +620,32 @@ the Google AI plan used through Antigravity.
 Cloud Billing and would need a BigQuery export — not implemented here, since the
 subscription quota is what matters for the CLI.)*
 
+### grok
+Grok, Grok Build CLI and Grok Build Desktop share one account quota under The X
+Subscription (including Free).
+
+```toml
+[grok]
+enabled = true
+```
+
+**The source: the Grok Build CLI's own `grok usage --json` command.** `aiu` runs
+`grok usage --json` in a throwaway empty directory (so its ephemeral background
+service skips project MCP servers), with no model turn and no tokens spent.
+`grok` keeps its own sign-in and talks to its backend; `aiu` reads no Grok token
+and makes no network call for Grok. What it needs is the Grok Build CLI
+installed and signed in (`grok login`).
+
+`aiu` looks for `grok` in `~/.local/bin/grok`, `~/.grok/bin/grok`,
+`/usr/local/bin/grok`, `/usr/bin/grok` and Homebrew's `bin`, never on `PATH`;
+`grok_cmd` names another (`aiu config set grok.grok_cmd ~/bin/grok`; ignored in
+an untrusted config like every `*_cmd`). Each run starts the CLI's background
+service (~3.5 s), so readings are cached for 15 minutes (5 after a failure).
+
+The plan (`Free`, `Plus`, `Premium`, `Super`, `Ultra`…) comes from the same
+answer and shows beside Grok's name. When pay-as-you-go is active, an
+`Extra Usage` row shows the metered usage alongside the plan's quota.
+
 ## Adding a provider
 A provider is one module, `aiu/probes/<name>.py`, that follows the `Probe`
 protocol in `aiu/probes/__init__.py`: `NAME` (its config section), `OPTIONS`
@@ -631,7 +658,8 @@ for a key) and `probe(cfg) -> list[Row]`. Add it to `REGISTRY` there, and a
 ## Unofficial endpoints & privacy
 The subscription probes call **undocumented** endpoints, the same ones the
 vendors' own CLIs or consoles use. They can change or break without notice,
-and this project is not affiliated with Anthropic, OpenAI, Google or Mistral AI:
+and this project is not affiliated with Anthropic, OpenAI, Google, Mistral AI
+or xAI / SpaceXSI:
 
 - `claude`, only with `read_token = true`: Claude Code's OAuth usage endpoint
   (if it 404s after a Claude update, re-check it against the `onWatch`
@@ -648,7 +676,10 @@ and this project is not affiliated with Anthropic, OpenAI, Google or Mistral AI:
   `usage.prices` and `billing.credits`), with the browser session you imported. Mistral's terms
   forbid extracting content "other than as permitted" (see `mistral` above).
   The plan comes from Mistral Vibe (`vibe-app-server`), which makes its own
-  request with its own key.
+  request with its own key;
+- `grok`: nothing. `aiu` runs the Grok Build CLI (`grok usage --json`) in an
+  empty temporary directory, which runs no model turn; `grok` makes its own
+  request with its own sign-in.
 
 Tokens and keys are read locally at run time and only ever sent to the
 provider they belong to. `aiu` stores no secret (except in the keyring, when
@@ -657,6 +688,14 @@ no other network call. No probe writes to another program's files.
 
 ## Notes / limits
 - On-demand only by design. Wrap in `watch` or a cron if you want polling.
+
+## What changed in v0.6.6
+
+- New `grok` provider: reads the shared Grok / Grok Build plan quota (plus
+  `Extra Usage` when pay-as-you-go is active) from the Grok Build CLI
+  (`grok usage --json`), cached for 15 minutes, with `grok_cmd`, French
+  translations, and GNOME indicator support (display name, preferences field
+  and link to `grok.com/dashboard/usage`).
 
 ## What changed in v0.6.5
 

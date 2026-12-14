@@ -13,6 +13,7 @@ const DISPLAY_NAMES = {
     openrouter: 'OpenRouter',
     openai: 'OpenAI',
     mistral: 'Mistral',
+    grok: 'Grok',
 };
 
 export function displayName(provider) {

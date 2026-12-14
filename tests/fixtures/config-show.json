@@ -170,6 +170,21 @@
           "source": "default"
         }
       }
+    },
+    "grok": {
+      "section": false,
+      "options": {
+        "enabled": {
+          "type": "bool",
+          "value": false,
+          "source": "default"
+        },
+        "grok_cmd": {
+          "type": "string",
+          "value": null,
+          "source": "default"
+        }
+      }
     }
   }
 }

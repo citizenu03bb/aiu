@@ -17,6 +17,7 @@ PROVIDER_HINTS = {
     "gemini": "volume / throwaway tasks (Flash)",
     "codex": "second coding voice / diversity",
     "mistral": "Vibe / Le Chonk (1M context)",
+    "grok": "Grok Build / coding",
 }
 
 

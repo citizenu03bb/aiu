@@ -281,6 +281,10 @@ msgid "vibe-app-server program"
 msgstr "Programme vibe-app-server"
 
 #: aiuConfig.js
+msgid "grok program"
+msgstr "Programme grok"
+
+#: aiuConfig.js
 msgid "Read the claude sign-in token"
 msgstr "Lire le jeton de connexion de claude"
 
@@ -508,6 +512,9 @@ msgstr "Plateforme DeepSeek"
 
 msgid "OpenRouter activity"
 msgstr "Activité OpenRouter"
+
+msgid "Grok usage"
+msgstr "Utilisation de Grok"
 
 msgid "Open {destination} in your browser"
 msgstr "Ouvrir {destination} dans votre navigateur"

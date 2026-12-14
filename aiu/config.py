@@ -106,6 +106,15 @@ enabled = false
 [gemini]
 enabled = false
 # agy_cmd = "~/.local/bin/agy"
+
+# Grok (Grok Build CLI / Desktop / The X Subscription) -> subscription quota,
+# asked of the Grok Build CLI: aiu runs `grok usage --json` (no model turn) at
+# most every 15 minutes. Install grok and sign in with it; no key needed, and
+# aiu never reads grok's sign-in. grok_cmd says which grok to run (else
+# ~/.local/bin/grok, ~/.grok/bin/grok and the usual places, never PATH).
+[grok]
+enabled = false
+# grok_cmd = "~/.local/bin/grok"
 """
 
 # Same settings as CONFIG_TEMPLATE, French comments (tests check they parse alike).
@@ -196,6 +205,16 @@ enabled = false
 [gemini]
 enabled = false
 # agy_cmd = "~/.local/bin/agy"
+
+# Grok (Grok Build CLI / Desktop / The X Subscription) -> quota d'abonnement,
+# demandé à la CLI Grok Build : aiu lance `grok usage --json` (sans tour de
+# modèle) au plus toutes les 15 minutes. Installe grok et connecte-toi avec ;
+# pas de clé, et aiu ne lit jamais la connexion de grok. grok_cmd dit quel grok
+# lancer (sinon ~/.local/bin/grok, ~/.grok/bin/grok et les endroits habituels,
+# jamais le PATH).
+[grok]
+enabled = false
+# grok_cmd = "~/.local/bin/grok"
 """
 
 
