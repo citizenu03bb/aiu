@@ -47,6 +47,7 @@ function runContract(client) {
         ['gemini', '5-Hour Limit', 25, '', '', 'in 1h50m'],
         ['gemini', 'Weekly Limit', 2, '', '', 'in 6d19h'],
         ['gemini', 'Claude and GPT Weekly', 0, '', '', 'in 6d19h'],
+        ['grok', 'Usage Limit', 0, '', 'Free', 'in 14d23h'],
     ], 'contract: quotas');
     // The pills beside each provider's name: its plan, then a note (none here).
     const byProvider = {};
@@ -54,7 +55,7 @@ function runContract(client) {
         (byProvider[q.provider] ||= []).push(q);
     }
     assertEqual(Object.entries(byProvider).map(([p, items]) => [p, headerPills(items)]),
-        [['claude', ['pro']], ['codex', ['plus']], ['gemini', []]], 'contract: header pills');
+        [['claude', ['pro']], ['codex', ['plus']], ['gemini', []], ['grok', ['Free']]], 'contract: header pills');
     // The bars show used_pct; `used` is only the fallback for a row without it.
     const pctOnly = client._processData({ ...raw, rows: raw.rows.map(r => ({ ...r, used: null })) });
     assertEqual(pctOnly.quotas.map(q => q.used_pct), data.quotas.map(q => q.used_pct), 'contract: used_pct');
@@ -74,6 +75,7 @@ function runContract(client) {
         ['claude', 'Weekly (all models)', 'burn', 259200, 0.3, null],
         ['gemini', 'Weekly Limit', '?', 590400, null, null],
         ['claude', 'Cloud Credit', 'burn', 864000, null, null],
+        ['grok', 'Usage Limit', '?', 1296000, null, null],
         ['codex', 'Weekly Limit', 'conserve', 432000, -2.15, 19200],
     ], 'contract: advice lots');
     assertEqual([data.statusColor, data.worstQuotaPct, needsSetup(data)], ['critical', 90, false], 'contract: status');

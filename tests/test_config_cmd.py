@@ -452,7 +452,7 @@ def test_refuses_a_command_through_a_shared_symlink(monkeypatch, capsys, cfg, tm
 # ---------------------------------------------------------------------------
 @pytest.mark.parametrize("option, value, message", [
     ("nope.enabled", "true", "unknown provider; one of: claude, codex, openai, deepseek, "
-                             "openrouter, gemini, mistral"),
+                             "openrouter, gemini, mistral, grok"),
     ("openai", "true", "unknown option for openai; it takes: enabled, key_env, key_cmd, key_file"),
     ("codex.key_env", "X", "unknown option for codex; it takes: enabled, codex_cmd"),
     ("openai.api_key", "sk-SECRET", "unknown option for openai; it takes: enabled, key_env, "

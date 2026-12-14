@@ -207,6 +207,14 @@ def snapshot(home, http, monkeypatch):
     claude.chmod(0o755)
     # A second agy group, which MAIN did not read: the package only.
     GEMINI["groups"].append(("Claude and GPT models", [("weekly", 1.0, iso(6 * 86400 + 20 * 3600))]))
+    # Grok Build CLI (`grok usage --json`), added after MAIN: the package only.
+    grok_bin = home.parent / "bin" / "grok"
+    (home.parent / "grok-usage.json").write_text(json.dumps({
+        "status": "ok", "plan": "Free", "period": None, "usedPercent": 0.0,
+        "resetsAt": iso(15 * 86400), "payAsYouGo": {"mode": "disabled"}, "partialFailure": None,
+    }))
+    grok_bin.write_text(f"#!/bin/sh\n/bin/cat {home.parent / 'grok-usage.json'}\n")
+    grok_bin.chmod(0o755)
 
 
 class FrozenDatetime(datetime):
@@ -297,7 +305,7 @@ def agy_reply(groups) -> dict:
                 for i, (w, f, r) in enumerate(buckets)]} for name, buckets in groups]}}}
 
 
-def run(monkeypatch, capsys, home, tmp_path, main, old=None):
+def run(monkeypatch, capsys, home, tmp_path, main, old=None, config_text: str = CONFIG):
     """One `aiu --config <file> --json` with main(): (exit code, stdout, stderr).
     The scenario's GEMINI groups reach the package through a fake agy in
     tmp/bin (none when the scenario has none), and MAIN (old) through its own
@@ -315,7 +323,7 @@ def run(monkeypatch, capsys, home, tmp_path, main, old=None):
     # each run starts without a pace history or a cached reading
     shutil.rmtree(home / ".local" / "state" / "aiu", ignore_errors=True)
     cfg = tmp_path / "config.toml"
-    cfg.write_text(CONFIG)
+    cfg.write_text(config_text)
     cfg.chmod(0o600)
     monkeypatch.setattr(sys, "argv", ["aiu", "--config", str(cfg), "--json"])
     capsys.readouterr()
@@ -324,9 +332,9 @@ def run(monkeypatch, capsys, home, tmp_path, main, old=None):
     return code, out, err
 
 
-def run_package(monkeypatch, capsys, home, tmp_path):
+def run_package(monkeypatch, capsys, home, tmp_path, config_text: str = CONFIG):
     monkeypatch.setattr(keys, "ENV_FILE", {})
-    return run(monkeypatch, capsys, home, tmp_path, cli.main)
+    return run(monkeypatch, capsys, home, tmp_path, cli.main, config_text=config_text)
 
 
 def main_module(tmp_path, monkeypatch):
@@ -385,7 +393,8 @@ def test_snapshot_fixture_is_current(monkeypatch, capsys, home, http, tmp_path, 
     """tests/fixtures/snapshot.json is what aiu prints today: change a field
     and this fails until the fixture, and so the extension's test, follow."""
     snapshot(home, http, monkeypatch)
-    code, out, err = run_package(monkeypatch, capsys, home, tmp_path)
+    code, out, err = run_package(monkeypatch, capsys, home, tmp_path,
+                                 config_text=CONFIG + "[grok]\nenabled = true\n")
     fixture = FIXTURES / "snapshot.json"
     if os.environ.get("AIU_RECORD_JSON"):
         fixture.write_text(out)
@@ -397,5 +406,5 @@ def test_snapshot_fixture_is_current(monkeypatch, capsys, home, http, tmp_path, 
     assert {r["provider"] for r in snap["rows"] if r["kind"] == "error"} == {"openrouter", "mistral"}
     assert {lot["status"] for lot in snap["advice"]} == {"burn", "?", "conserve"}
     assert {(r["provider"], r["plan"]) for r in snap["rows"] if r["kind"] != "error"} >= \
-        {("claude", "pro"), ("codex", "plus"), ("gemini", "")}
+        {("claude", "pro"), ("codex", "plus"), ("gemini", ""), ("grok", "Free")}
     assert "example.com" not in out and "org-1" not in out and "Organization" not in out

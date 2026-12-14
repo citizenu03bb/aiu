@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from aiu.probes import claude, codex, deepseek, gemini, mistral, openai, openrouter
+from aiu.probes import claude, codex, deepseek, gemini, grok, mistral, openai, openrouter
 from aiu.probes.common import _redact
 from aiu.rows import Row
 
@@ -22,7 +22,7 @@ class Probe(Protocol):
 
 
 # Probed, listed and shown by `aiu config` in this order.
-REGISTRY: tuple[Probe, ...] = (claude, codex, openai, deepseek, openrouter, gemini, mistral)
+REGISTRY: tuple[Probe, ...] = (claude, codex, openai, deepseek, openrouter, gemini, mistral, grok)
 PROBES = {p.NAME: p.probe for p in REGISTRY}
 
 

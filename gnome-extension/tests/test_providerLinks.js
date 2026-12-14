@@ -14,6 +14,7 @@ equal(providerLink('gemini'), { label: 'Antigravity', url: 'https://antigravity.
 equal(providerLink('mistral').url, 'https://admin.mistral.ai/organization/usage', 'Vibe and API usage');
 equal(providerLink('deepseek').url, 'https://platform.deepseek.com/', 'DeepSeek platform');
 equal(providerLink('openrouter').url, 'https://openrouter.ai/activity', 'OpenRouter activity');
+equal(providerLink('grok'), { label: 'Grok usage', url: 'https://grok.com/dashboard/usage' }, 'Grok subscription');
 for (const unknown of ['new-provider', 'https://example.com/', '__proto__', 'constructor', '', null])
     equal(providerLink(unknown), null, `unknown provider ${unknown} has no guessed link`);
 console.log('[Test] Provider destinations distinguish subscriptions, credits and APIs ✅');
