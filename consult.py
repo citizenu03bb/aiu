@@ -78,7 +78,7 @@ def call_codex(prompt: str):
 
 
 def call_deepseek(prompt: str):
-    return _run(["pi", "--print", "--provider", "deepseek", "--model", "deepseek-v4-pro",
+    return _run(["pi", "--print", "--provider", "deepseek", "--model", "deepseek-flash",
                  "--no-tools", "--no-skills", "--no-context-files"], stdin=prompt)
 
 
