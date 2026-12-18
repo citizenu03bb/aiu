@@ -33,6 +33,9 @@ Homepage = "https://github.com/citizenu03bb/aiu"
 aiu = "aiu.cli:main"
 consult = "consult:main"
 
+[project.entry-points."hostbroker.plugins"]
+ai_usage = "aiu.hostbroker_plugin:register"
+
 [tool.setuptools]
 packages = ["aiu", "aiu.probes"]
 py-modules = ["consult"]
